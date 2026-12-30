@@ -251,11 +251,12 @@ const WAYS: Record<string, Move[]> = {
   lists: [solve("lists", "pack"), solve("lists", "gems"), solve("lists", "snacks")],
   pattern: [solve("pattern", "stripe"), solve("pattern", "square"), solve("pattern", "cross")],
   dice: [solve("dice", "roll"), solve("dice", "lucky"), solve("dice", "guess")],
+  billboard: [solve("billboard", "fix"), solve("billboard", "bitmap"), solve("billboard", "digit"), solve("billboard", "own")],
 };
 
 describe("computer lab lessons", () => {
   it("covers all six topics", () => {
-    expect(LESSONS).toHaveLength(29);
+    expect(LESSONS).toHaveLength(30);
     expect([...new Set(LESSONS.map((l) => l.track))]).toEqual(["fun", "hw", "sw", "net", "ai", "code"]);
   });
 

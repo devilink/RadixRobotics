@@ -555,6 +555,8 @@ button{cursor:pointer}
 .spy.scr,.spy.scr small{color:#9FE8C4}
 @media (any-pointer:coarse){.ctl.cmd,.ctl.edit{min-height:44px}.codebox pre,.codebox textarea{font-size:16px}}
 @media (min-width:1600px) and (any-pointer:coarse),(min-width:2400px){.codebox pre,.codebox textarea{font-size:17px}.ctl.cmd,.ctl.edit{font-size:15px}}
+.ledcode{display:grid;gap:7px;justify-items:start;padding:10px 12px;border-radius:10px;background:var(--ink);color:var(--paper)}
+.ledcode b{font-size:13px}.ledcode pre{margin:0;font:500 14px/1.5 var(--mono);color:#FFB27A;user-select:text}.ledcode .chip{color:var(--ink)}
 /* ---------- solutions tab: read from the back of the classroom ---------- */
 .tabs.six{justify-content:space-between}.tabs.six .long{display:none}
 .tabs.six .tab{padding-left:5px;padding-right:5px;letter-spacing:.04em}
@@ -627,7 +629,7 @@ button{cursor:pointer}
         <div class="progcard">
           <svg viewBox="0 0 24 24" fill="none" stroke="#1E2B45" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>
           <span class="lbl">Lessons done</span>
-          <span class="progrow"><span class="pbar"><span id="pbar"></span></span><span id="count">0/23</span></span>
+          <span class="progrow"><span class="pbar"><span id="pbar"></span></span><span id="count">0/30</span></span>
         </div>
         <div class="clock" aria-hidden="true"><span id="cdate"></span><span id="ctime"></span></div>
       </div>
@@ -767,6 +769,7 @@ const ICONS={
  lists:`<rect x="9" y="10" width="30" height="31" rx="6" fill="#1F7A80"/><path d="M17 10V7a7 7 0 0 1 14 0v3" fill="none" stroke="#1E2B45" stroke-width="3"/><rect x="14" y="18" width="20" height="5" rx="2" fill="#F6EDDD"/><rect x="14" y="26" width="14" height="5" rx="2" fill="#FF6A13"/><circle cx="32" cy="28.5" r="2.5" fill="#F7C619"/>`,
  pattern:`${[0,1,2,3].flatMap(y=>[0,1,2,3].map(x=>`<rect x="${6+x*9}" y="${6+y*9}" width="8" height="8" rx="1.5" fill="${(x+y)%2?'#1F7A80':x===y?'#FF6A13':'#E4D3AF'}"/>`)).join('')}`,
  dice:`<rect x="7" y="7" width="34" height="34" rx="7" fill="#FBF6EC" stroke="#1E2B45" stroke-width="3"/><circle cx="16" cy="16" r="3.4" fill="#1E2B45"/><circle cx="32" cy="16" r="3.4" fill="#1E2B45"/><circle cx="24" cy="24" r="3.6" fill="#FF6A13"/><circle cx="16" cy="32" r="3.4" fill="#1E2B45"/><circle cx="32" cy="32" r="3.4" fill="#1E2B45"/>`,
+ billboard:`<path d="M15 36v8M33 36v8" stroke="#7F8796" stroke-width="3" stroke-linecap="round"/><rect x="6" y="4" width="36" height="34" rx="5" fill="#1E2B45"/><circle cx="16" cy="10" r="2.3" fill="#FF6A13"/><circle cx="24" cy="10" r="2.3" fill="#3A4560"/><circle cx="32" cy="10" r="2.3" fill="#FF6A13"/><circle cx="16" cy="15.6" r="2.3" fill="#FF6A13"/><circle cx="24" cy="15.6" r="2.3" fill="#3A4560"/><circle cx="32" cy="15.6" r="2.3" fill="#FF6A13"/><circle cx="16" cy="21.2" r="2.3" fill="#F7C619"/><circle cx="24" cy="21.2" r="2.3" fill="#F7C619"/><circle cx="32" cy="21.2" r="2.3" fill="#F7C619"/><circle cx="16" cy="26.799999999999997" r="2.3" fill="#FF6A13"/><circle cx="24" cy="26.799999999999997" r="2.3" fill="#3A4560"/><circle cx="32" cy="26.799999999999997" r="2.3" fill="#FF6A13"/><circle cx="16" cy="32.4" r="2.3" fill="#FF6A13"/><circle cx="24" cy="32.4" r="2.3" fill="#3A4560"/><circle cx="32" cy="32.4" r="2.3" fill="#FF6A13"/>`,
 };
 
 /* SIM-START: every simulation in this lab, with no DOM or 3D code, so tests can run it on its own. */
@@ -1057,7 +1060,9 @@ function pyTokens(text,line){
 function pyParse(src){
   const uses=new Set(),made=new Set();
   try{
-    const rows=[];src.split(/\r?\n/).forEach((raw,i)=>{const t=pyTokens(raw,i+1);if(t.length)rows.push({t,line:i+1,dent:/^\s*/.exec(raw)[0].replace(/\t/g,'    ').length,text:raw.trim()});});
+    const rows=[];let open=0; // an open [ carries on over the next lines, until its ]
+    src.split(/\r?\n/).forEach((raw,i)=>{const t=pyTokens(raw,i+1);if(!t.length)return;if(open)rows[rows.length-1].t.push(...t);else rows.push({t,line:i+1,dent:/^\s*/.exec(raw)[0].replace(/\t/g,'    ').length,text:raw.trim()});
+      for(const w of t)if(w.k==='op')open=Math.max(0,open+(w.v==='[')-(w.v===']'));});
     if(!rows.length)return{ok:false,line:0,error:'Your program is empty. Tap a command to add the first line.',uses,lines:0};
     let at=0,deep=0;
     const sentence=row=>{ // reads one line, token by token
@@ -1068,7 +1073,7 @@ function pyParse(src){
       const atom=()=>{const w=t[i];if(!w)throw pyErr(line,'This line stops too early. Something is missing at the end.');
         if(w.k==='num'||w.k==='str'){i++;return{k:'val',v:w.v};}
         if(take('True'))return{k:'val',v:true};if(take('False'))return{k:'val',v:false};
-        if(take('[')){const items=[];if(!take(']')){do{items.push(expr());}while(take(','));need(']','A square bracket “[” is opened but never closed. Add “]”.');}return{k:'list',items,line};}
+        if(take('[')){const items=[];if(!take(']')){do{items.push(expr());}while(take(',')&&!peek(']'));need(']','A square bracket “[” is opened but never closed. Add “]”.');}return{k:'list',items,line};}
         if(take('(')){const e=expr();need(')','A bracket is opened here but never closed. Add “)”.');return e;}
         if(w.k==='name'){i++;if(take('('))return{k:'call',name:w.v,args:args(),line};return{k:'name',v:w.v,line};}
         throw pyErr(line,`I didn’t expect ${show()} here.`);};
@@ -1361,27 +1366,33 @@ const CMD={fwd:'forward()',left:'left()',right:'right()',pick:'pick()',print:'pr
   clean:'clean()',dust:'if on_dust():',paint:'paint()',paint_xy:'paint(2, 2, "teal")',
   light_red:'if is_red():',light_green:'if is_green():',stop:'stop()',
   engine_door:'if engine_on() and door_open():',dark_motion:'if is_dark() and has_motion():',beep:'beep()',lamp_on:'lamp_on()',lamp_off:'lamp_off()',
-  bag:'bag = ["apple", "pen"]',append:'bag.append("gem")',for_bag:'for item in bag:',rand_die:'roll = randint(1, 6)'};
+  bag:'bag = ["apple", "pen"]',append:'bag.append("gem")',for_bag:'for item in bag:',rand_die:'roll = randint(1, 6)',
+  led:'paint(3, 2, "orange")',for_y:'for y in range(5):',for_x:'for x in range(5):',if_on:'if letter[y][x] == "1":',led_on:'paint(x + 1, y, "orange")',if_dot:'if digit[y][x] == "1":',led_dot:'paint(x + 1, y, "teal")',for_wide:'for x in range(7):',led_wide:'paint(x, y, "orange")'};
 const dentOf=s=>/^ */.exec(s.replace(/\t/g,'    '))[0].length;
 const opensBlock=s=>/:\s*(#.*)?$/.test(s);
 function nextDent(o){if(o.dent!=null)return o.dent;const last=o.src.trimEnd().split('\n').pop();return last.trim()?dentOf(last)+(opensBlock(last)?4:0):0;}
 function outDent(o){const rows=o.src.trimEnd().split('\n'),now=nextDent(o);if(opensBlock(rows[rows.length-1]))return now;return Math.max(0,...rows.map(dentOf).filter(d=>d<now));}
 function addLine(o,text){const src=o.src.trimEnd();let d=nextDent(o);if(text==='else:'&&o.dent==null)d=outDent(o);o.src=(src?src+'\n':'')+' '.repeat(d)+text;o.dent=null;}
-const boardMap=(S,edit,noBot)=>{const b=S.b,face=['▶','▼','◀','▲'][((b.turn%4)+4)%4];let h='';for(let y=0;y<SIM.BOT_H;y++)for(let x=0;x<SIM.BOT_W;x++){const k=x+','+y,bot=b.x===x&&b.y===y&&!noBot,pc=b.painted.get(k),what=bot?'robot':b.walls.has(k)?'wall':b.gems.has(k)?'gem':b.dust.has(k)?'dust':b.flag===k?'flag':'empty',cls=what==='empty'&&pc?'paint-'+pc:what,sign=what==='robot'?face:what==='wall'?'':what==='gem'?'◆':what==='dust'?'~':what==='flag'?'⚑':'';
+const boardMap=(S,edit,noBot,lit=S.b.painted)=>{const b=S.b,face=['▶','▼','◀','▲'][((b.turn%4)+4)%4];let h='';for(let y=0;y<SIM.BOT_H;y++)for(let x=0;x<SIM.BOT_W;x++){const k=x+','+y,bot=b.x===x&&b.y===y&&!noBot,pc=lit.get(k),what=bot?'robot':b.walls.has(k)?'wall':b.gems.has(k)?'gem':b.dust.has(k)?'dust':b.flag===k?'flag':'empty',cls=what==='empty'&&pc?'paint-'+pc:what,sign=what==='robot'?face:what==='wall'?'':what==='gem'?'◆':what==='dust'?'~':what==='flag'?'⚑':'';
     h+=edit?`<button class="sq ${cls}" data-pick="t${x}${y}" aria-label="Row ${y+1}, column ${x+1}: ${pc&&what==='empty'?pc:what}">${sign}</button>`:`<span class="sq ${cls}">${sign}</span>`;}
   return `<div class="board${edit?' edit':''}" ${edit?'role="group" aria-label="Board. Press a square to change it."':'role="img" aria-label="The board"'}>${h}</div>`;};
 const SENSOR_LABELS=[['engine','Engine ON'],['door','Door Open'],['dark','Dark Outside'],['motion','Motion'],['rain','Raining'],['cold','Cold']];
+/* Billboard drawings: 35 letters, "1" for a lit LED. A drawing lives in the program, as letter = [ five rows of seven ]. */
+const ART_LIST=/\bletter\s*=\s*\[([^\]]*)\]/;
+const artCode=art=>'letter = [\n'+[0,1,2,3,4].map(y=>`    "${art.slice(y*7,y*7+7)}",\n`).join('')+']';
+const readArt=src=>{const m=ART_LIST.exec(src),rows=m?[...m[1].matchAll(/["']([^"']*)["']/g)].map(x=>x[1]):[];return rows.length===5&&rows.every(x=>/^[01]{7}$/.test(x))?rows.join(''):null;};
 const codeLesson=L=>({track:'code',ms:520,code:true,cmds:['fwd','left','right','pick'],
   get defaults(){const [k,t]=Object.entries(this.tasks)[0];return{task:k,src:t.src,dent:null,...(this.extra||{})};},
   keep(o){return this.tasks[o.task]?{task:o.task,src:this.tasks[o.task].src,...(o.map?{map:o.map}:{})}:{};},
-  controls(S){const blocks=this.cmds.some(c=>opensBlock(CMD[c])),t=this.tasks[S.o.task],tools=typeof this.tools==='function'?this.tools(S):this.tools;return[{id:'task',type:'select',label:this.taskLabel||'Mission',cls:'wide',opts:Object.entries(this.tasks).map(([k,x])=>[k,x.name])},...(tools||[]),
-    ...this.cmds.map(c=>({id:'add-'+c,type:'press',label:CMD[c],cls:'cmd'})),...(t.rand?[{id:'roll',type:'press',label:'Roll again',cls:'edit'}]:[]),...(blocks?[{id:'out',type:'press',label:'⇤ End the block',cls:'edit',on:S.o.dent!=null}]:[]),{id:'undo',type:'press',label:'⌫ Remove last line',cls:'edit'},{id:'clear',type:'press',label:'Clear all',cls:'edit'},
+  controls(S){const t=this.tasks[S.o.task],cmds=t.cmds||this.cmds,blocks=cmds.some(c=>opensBlock(CMD[c])),tools=typeof this.tools==='function'?this.tools(S):this.tools;return[{id:'task',type:'select',label:this.taskLabel||'Mission',cls:'wide',opts:Object.entries(this.tasks).map(([k,x])=>[k,x.name])},...(tools||[]),
+    ...cmds.map(c=>({id:'add-'+c,type:'press',label:CMD[c],cls:'cmd'})),...(t.rand?[{id:'roll',type:'press',label:'Roll again',cls:'edit'}]:[]),...(blocks?[{id:'out',type:'press',label:'⇤ End the block',cls:'edit',on:S.o.dent!=null}]:[]),{id:'undo',type:'press',label:'⌫ Remove last line',cls:'edit'},{id:'clear',type:'press',label:'Clear all',cls:'edit'},
     {id:'src',type:'code',label:'Your program. Tap the commands above, or type here',line:S.b.done&&!S.b.error?0:S.b.line,bad:S.p.ok?S.b.error?S.b.line:0:S.p.line}];},
   opt(o,id){o.dent=null;if(id==='task'){const t=this.tasks[o.task];o.src=t.src;if(this.onTask)this.onTask(o,t);}},
   make(o){const t=this.tasks[o.task],p=SIM.pyParse(o.src),opts={};
     if(this.signalBar)opts.signal=o.signal||t.signal||'red';
     if(t.sensors)opts.sensors=SENSOR_LABELS.reduce((m,[k])=>{m[k]=!!o[k];return m;},{});
     if(t.paintColor)opts.paintColor=t.paintColor;
+    if(t.draw)o.art=readArt(o.src)||o.art;
     if(t.rand&&o.seed!=null)opts.rng=SIM.rng(o.seed);
     return{p,b:SIM.botNew(p,o.map||t.map,opts),predPick:null,hintN:0,beeped:0};},
   renew(S){const prev={predPick:S.predPick,hintN:S.hintN};Object.assign(S,this.make(S.o),prev,{finished:false});},
@@ -1392,8 +1403,10 @@ const codeLesson=L=>({track:'code',ms:520,code:true,cmds:['fwd','left','right','
   view(S){const b=S.b,vars=[...(b.frames.length?b.frames[b.frames.length-1].vars:[]),...b.vars].filter(([k],i,a)=>a.findIndex(x=>x[0]===k)===i).slice(-4),text={out:b.out.length?b.out[b.out.length-1]:'–'},on={};
     vars.forEach(([k,v],i)=>{text['v'+i]=Array.isArray(v)&&v.length?`${k}: ${v.length} item${v.length===1?'':'s'}`:`${k} = ${SIM.pyShow(v)}`;if(k===b.changed)on['v'+i]=1;});b.trail.forEach(k=>{on['t'+k.replace(',','')]=.4;});if(b.out.length&&/^Show/.test(b.say)&&!b.done)on.out=1;
     if(this.masked(S))vars.forEach(([k],i)=>{if(k==='secret')text['v'+i]='secret = ?';});
-    return{scene:this.sceneOf(S),on,text,show:vars.map((_,i)=>'v'+i),bot:{x:b.x,y:b.y,turn:b.turn,bump:b.bump,win:b.done&&b.win},walls:[...b.walls],gems:[...b.gems],dust:[...b.dust],painted:[...b.painted.entries()],flag:b.flag,signal:b.signal,sensors:b.sensors,lamp:b.lamp,beeps:b.beeps,done:b.done,out:b.out,vars:Object.fromEntries(vars),hidden:this.masked(S),list:this.listOf(b),rolls:this.rollsOf(b),trace:b.trace.map(x=>x.say)};},
+    return{scene:this.sceneOf(S),on,text,show:vars.map((_,i)=>'v'+i),bot:{x:b.x,y:b.y,turn:b.turn,bump:b.bump,win:b.done&&b.win},walls:[...b.walls],gems:[...b.gems],dust:[...b.dust],painted:[...this.litOf(S).entries()],flag:b.flag,signal:b.signal,sensors:b.sensors,lamp:b.lamp,beeps:b.beeps,done:b.done,out:b.out,vars:Object.fromEntries(vars),hidden:this.masked(S),list:this.listOf(b),rolls:this.rollsOf(b),trace:b.trace.map(x=>x.say)};},
   /* what the 3D bench needs to know beyond the board */
+  /* On a drawing mission the sign shows the drawing until the program starts to run. */
+  litOf(S){const b=S.b;if(!this.tasks[S.o.task].draw||b.steps||b.done)return b.painted;return new Map([...S.o.art].flatMap((c,i)=>c==='1'?[[i%7+','+Math.floor(i/7),'orange']]:[]));},
   sceneOf(S){return this.tasks[S.o.task].scene||this.scene||'bot';},
   masked(S){const b=S.b;return !!this.tasks[S.o.task].secret&&!b.asked.size&&!b.done;}, // a secret stays secret until the program checks it
   listOf(b){const at=[...b.vars].find(([k,v])=>k==='bag'&&Array.isArray(v))||[...b.vars].find(([,v])=>Array.isArray(v));if(!at)return null;const items=at[1],say=b.done?'':b.say,loop=/^Loop item (\d+) of/.exec(say),show=/^Show “(.*)” on/.exec(say);
@@ -1401,6 +1414,7 @@ const codeLesson=L=>({track:'code',ms:520,code:true,cmds:['fwd','left','right','
   rollsOf(b){const own=b.sets.filter(([k,v])=>k==='roll'&&typeof v==='number'&&v!==0).map(x=>x[1]);return own.length?own:b.rolls;},
   note(S){const b=S.b,t=this.tasks[S.o.task],at=S.p.ok?b.line:S.p.line,err=S.p.ok?b.error:S.p.error;if(err){return(S.p.ok||S.o.src!==t.src?'':t.ask+' ')+(at?`Line ${at}: ${err}`:err);}
     if(b.done){if(b.ranRed)return 'Whoa! The car drove through a red light. Check is_red() and call stop() first!';
+      if(b.miss)return b.miss;
       return b.win?(b.total||b.totalDust||b.flag?'Mission complete! ':'Finished. ')+(b.total?`${b.total} of ${b.total} gems collected.`:b.totalDust?`All ${b.totalDust} dusty squares cleaned.`:b.flag?`${this.who||'The robot'} is on the ${this.home||'flag'}.`:'Every line has run.'):`The program finished, but ${b.flag&&b.flag!==b.x+','+b.y?`${(this.who||'The robot').replace(/^./,c=>c.toLowerCase())} is not on the ${this.home||'flag'}`:b.dust.size?`${b.dust.size} dusty square${b.dust.size===1?' is':'s are'} still left`:`${b.gems.size} gem${b.gems.size===1?' is':'s are'} still on the board`}. Change it and try again.`;}
     return b.steps?`Line ${b.line}: ${this.hush(S,b.say)}`:t.ask;},
   hush(S,say){return this.masked(S)?say.replace(/^secret is now .*/,'secret is now a hidden number.'):say;},
@@ -1412,11 +1426,15 @@ const codeLesson=L=>({track:'code',ms:520,code:true,cmds:['fwd','left','right','
     const sigHtml=this.signalBar?`<div class="sigbar" role="group" aria-label="Traffic light">${['red','yellow','green'].map(c=>`<button class="sigpill" data-sig="${c}" aria-pressed="${b.signal===c}"><i class="${b.signal===c?c:''}"></i>${c[0].toUpperCase()+c.slice(1)}</button>`).join('')}</div>`:'';
     const senHtml=b.sensors?`<div class="sigbar">${t.sensors.map(k=>`<span class="sigpill"><i class="${b.sensors[k]?'on':''}"></i>${SENSOR_LABELS.find(x=>x[0]===k)[1]}: ${b.sensors[k]?'ON':'off'}</span>`).join('')}<span class="sigpill"><i class="${b.lamp?'yellow':''}"></i>Lamp: ${b.lamp?'ON':'off'}</span><span class="sigpill"><i class="${b.beeps?'red':''}"></i>Beeps: ${b.beeps}</span></div>`:'';
     const traceHtml=b.trace&&b.trace.length?`<details class="trace"><summary>Step trace (${b.trace.length} recent)</summary><ol>${b.trace.map(x=>`<li><b>L${x.line}</b> ${esc(this.hush(S,x.say))}</li>`).join('')}</ol></details>`:'';
-    return (err&&(S.p.line||b.line)?`<p class="oops">Line ${S.p.ok?b.line:S.p.line}: ${esc(err)}</p>`:'')+(b.ranRed?'<p class="oops">Ran a red light! Call stop() when is_red() is True.</p>':'')+(b.done&&b.win&&!b.ranRed?`<p class="yay">It works!${parNote}</p>`:'')+predHtml+sigHtml+senHtml+(BOARDS.includes(this.sceneOf(S))?boardMap(S,!!this.shareable,this.scene==='pixels'):'')+hintBtn+hintBox
-      +`<div class="spy scr"><small>${BOARDS.includes(this.sceneOf(S))&&!this.scene?'Robot’s screen':'Screen'}</small><p>${b.out.length?b.out.slice(-8).map(esc).join('<br>'):'Nothing printed yet'}</p></div>`+(f?[...f.vars].map(([k,v])=>row(`${esc(k)} (inside ${esc(f.name)})`,esc(SIM.pyShow(v)))).join(''):'')+vars.map(([k,v])=>row(esc(k),k==='secret'&&this.masked(S)?'?':esc(SIM.pyShow(v)))).join('')+(b.total?row('Gems collected',`${b.got} of ${b.total}`):'')+(b.totalDust?row('Dust cleaned',`${b.cleaned} of ${b.totalDust}`):'')+(b.painted.size?row('Tiles painted',b.painted.size):'')+row('Steps run',b.steps)+traceHtml;},
+    return (err&&(S.p.line||b.line)?`<p class="oops">Line ${S.p.ok?b.line:S.p.line}: ${esc(err)}</p>`:'')+(b.ranRed?'<p class="oops">Ran a red light! Call stop() when is_red() is True.</p>':'')+(b.done&&b.win&&!b.ranRed?`<p class="yay">It works!${parNote}</p>`:'')+predHtml+sigHtml+senHtml+(BOARDS.includes(this.sceneOf(S))?boardMap(S,!!(this.shareable||t.draw),this.scene==='pixels'||this.scene==='billboard',this.litOf(S)):'')+(t.draw?`<div class="ledcode"><b>Your drawing as billboard data</b><pre>${artCode(S.o.art)}</pre><button class="chip" data-copy="1">Copy pattern</button></div>`:'')+hintBtn+hintBox
+      +`<div class="spy scr"><small>${BOARDS.includes(this.sceneOf(S))&&!this.scene?'Robot’s screen':'Screen'}</small><p>${b.out.length?b.out.slice(-8).map(esc).join('<br>'):'Nothing printed yet'}</p></div>`+(f?[...f.vars].map(([k,v])=>row(`${esc(k)} (inside ${esc(f.name)})`,esc(SIM.pyShow(v)))).join(''):'')+vars.map(([k,v])=>row(esc(k),k==='secret'&&this.masked(S)?'?':esc(SIM.pyShow(v)))).join('')+(b.total?row('Gems collected',`${b.got} of ${b.total}`):'')+(b.totalDust?row('Dust cleaned',`${b.cleaned} of ${b.totalDust}`):'')+(b.painted.size?row(this.scene==='billboard'?'LEDs lit by the program':'Tiles painted',b.painted.size):'')+row('Steps run',b.steps)+traceHtml;},
   ...L});
-const BOARDS=['bot','vacuum','gembag','dicetrack','pixels']; // scenes with squares to walk on or paint
+const BOARDS=['bot','vacuum','gembag','dicetrack','pixels','billboard']; // scenes with squares to walk on or paint
 const EMPTY_BOARD=['.......','.......','...R...','.......','.......'];
+/* 5 x 5 signs, and where their lit LEDs belong on the 7-wide board (one column in from the left). */
+const artCode5=(rows,name)=>`${name} = [\n${rows.map(r=>`    "${r}",\n`).join('')}]`;
+const signSet=rows=>new Set(rows.flatMap((r,y)=>[...r].flatMap((c,x)=>c==='1'?[(x+1)+','+y]:[])));
+const SIGNS={fix:signSet(['10001','10001','11111','10001','10001']),bitmap:signSet(['01110','10001','11111','10001','10001']),digit:signSet(['11110','00001','01110','00001','11110'])};
 
 /* ---------- lessons ----------
    make(o) builds a fresh run from the options. step(S,fx) moves on by one and returns false at the end.
@@ -1911,6 +1929,38 @@ const LESSONS=[
     if(t==='roll'&&b.usesRand&&b.out.some(x=>/^[1-6]$/.test(x.trim())))fx.goal('roll');
     if(t==='lucky'&&b.usesRand&&b.vars.get('roll')===6&&b.out.length>0)fx.goal('lucky');
     if(t==='guess'&&b.usesRand&&S.p.uses.has('if')&&S.p.uses.has('else')&&b.out.length>0)fx.goal('guess');}}),
+
+ codeLesson({icon:'billboard',scene:'billboard',title:'LED billboard & pixel letters',lede:'Railway boards, bus signs and scoreboards all draw letters with dots of light.',ms:130,cmds:['led','for_y','for_x','if_on','led_on'],
+  overview:'A real LED sign is a grid of tiny lamps, and each one is either off (0) or on (1), just like the bits in Lesson 2. Lesson 14 used the same 5 × 5 letters. Here each row of a letter is text made of 0s and 1s, kept in a list (Lesson 27), and two loops (Lesson 28) switch on every lamp that has a 1.',
+  points:['0 means the LED is off. 1 means the LED is on','letter[y][x] reads one dot: first the row y, then the column x','x + 1 moves a 5-wide letter into the middle of a sign that is 7 wide'],
+  terms:[['LED','A tiny lamp that is either on or off.'],['Bitmap','A picture stored as rows of 0s and 1s.'],['letter[y][x]','The dot in row y, column x of the list.'],['Dot matrix','A grid of LEDs that can show any letter or number.'],['Offset','A number you add to move the whole picture, like x + 1.']],
+  goals:[['fix','Fix the dead LED so the H is complete'],['bitmap','Decode the 0s and 1s to light up the letter A'],['digit','Show floor number 3 in teal'],['own','Design your own letter and light it up with code']],
+  quiz:[{q:'A row of a letter is "10001". Which LEDs are on?',o:['The first and the last','The three in the middle','All five'],a:0,why:'1 means on and 0 means off, so only the two ends light up.'},{q:'What does letter[0][2] read?',o:['Row 2, column 0','Row 0, column 2','The whole first row'],a:1,why:'The first number picks the row and the second picks the column. Both start counting at 0.'}],
+  tasks:{fix:{name:'1 · Fix the dead LED',ask:'This station sign should show the letter H, but one LED in the middle bar is dark. Light up (3, 2).',map:EMPTY_BOARD,par:6,cmds:['led','for_y','for_x'],
+     src:'for y in range(5):\n    paint(1, y, "orange")\n    paint(5, y, "orange")\npaint(2, 2, "orange")\npaint(4, 2, "orange")',
+     predict:{q:'How many LEDs does a complete H need here?',o:['10','13','15'],a:1,why:'5 on the left, 5 on the right and 3 in the middle bar: 5 + 5 + 3 = 13.'},
+     hints:['Run it, then find the gap in the middle bar.','The dark LED is in column x = 3, row y = 2.','Add paint(3, 2, "orange") at the left edge.']},
+   bitmap:{name:'2 · Decode a 0/1 letter',ask:'This list holds the letter A, but the program only checks column x = 0. Change “x = 0” into a loop, so that x visits all 5 columns.',map:EMPTY_BOARD,par:5,
+     src:artCode5(['01110','10001','11111','10001','10001'],'letter')+'\nfor y in range(5):\n    x = 0\n    if letter[y][x] == "1":\n        paint(x + 1, y, "orange")',
+     predict:{q:'Which part of the A lights up if you run it now?',o:['Only its left leg','The whole A','Only its top row'],a:0,why:'x is always 0, so the program only ever looks at the first dot of each row.'},
+     hints:['You need a second loop inside the first one.','Replace x = 0 with for x in range(5):','Push the if line and the paint line in by 4 more spaces, so they are inside the x loop.']},
+   digit:{name:'3 · Lift floor display',ask:'The lift has stopped at floor 3, but its display is only half finished. Add the last two rows, "00001" and "11110", loop over 5 rows, and use "teal".',map:EMPTY_BOARD,par:5,cmds:['for_y','for_x','if_dot','led_dot'],
+     src:artCode5(['11110','00001','01110'],'digit')+'\nfor y in range(3):\n    for x in range(5):\n        if digit[y][x] == "1":\n            paint(x + 1, y, "orange")',
+     predict:{q:'How many rows of the 3 will light up right now?',o:['3 rows','4 rows','5 rows'],a:0,why:'The list has only 3 rows, and range(3) visits rows 0, 1 and 2.'},
+     hints:['Add "00001", and "11110", before the closing bracket ].','There are 5 rows now, so change range(3) to range(5).','Change "orange" to "teal" in the paint line.']},
+   own:{name:'4 · Design your own letter',ask:'Tap the LEDs on the sign, or the squares on the small board, to draw your own letter. Your program changes as you draw. Then press ▶.',map:EMPTY_BOARD,draw:true,cmds:['for_y','for_wide','if_on','led_wide'],
+     src:artCode('0'.repeat(35))+'\nfor y in range(5):\n    for x in range(7):\n        if letter[y][x] == "1":\n            paint(x, y, "orange")',
+     hints:['Start with a simple letter, like T, L or I.','Tap a lit LED again to switch it off.','Look at the list: every LED you switch on turns a 0 into a 1.']}},
+  extra:{art:'0'.repeat(35)},
+  pick(S,n){if(!this.tasks[S.o.task].draw||!/^[tl][0-6][0-4]$/.test(n))return;const i=+n[1]+n[2]*7,a=S.o.art,art=a.slice(0,i)+(a[i]==='1'?'0':'1')+a.slice(i+1);
+    if(readArt(S.o.src))S.o.src=S.o.src.replace(ART_LIST,()=>artCode(art));S.o.art=art;this.renew(S);},
+  check(S,fx){const b=S.b,t=S.o.task;if(b.error||!S.p.ok)return;
+    if(t==='own'){if(b.painted.size>=5)fx.goal('own');else{b.win=false;b.miss=b.painted.size?'Light up at least 5 LEDs to make a letter. Tap the sign to add more.':'No LEDs are lit yet. Tap the sign to draw a letter, then press ▶ again.';}return;}
+    const want=SIGNS[t],dark=[...want].filter(k=>!b.painted.has(k)).length,extra=[...b.painted.keys()].filter(k=>!want.has(k)).length,leds=n=>n+(n===1?' LED':' LEDs');
+    if(dark||extra){b.win=false;b.miss=`Not quite: ${[dark?leds(dark)+(dark===1?' is':' are')+' still dark':'',extra?leds(extra)+(extra===1?' is':' are')+' on by mistake':''].filter(Boolean).join(', and ')}. Change it and try again.`;return;}
+    if(t==='digit'&&[...b.painted.values()].some(c=>c!=='teal')){b.win=false;b.miss='The 3 is the right shape. Now make every LED "teal".';return;}
+    if(t==='bitmap'&&!S.p.uses.has('for')){b.win=false;b.miss='That is an A! Now let loops read it from the list.';return;}
+    fx.goal(t);}}),
 ].map((L,i)=>Object.assign(L,{n:i+1}));
 /* LESSONS-END */
 
@@ -2466,6 +2516,20 @@ function createBench(host,api){
       S.apply=x=>{v=x;const m=new Map(v.painted||[]);for(const k in px){const c=px[k],col=m.get(k)||null;if(col!==c.col){c.col=col;c.pop=col?1:0;const h=lin(col?HEX[col]:0xEFE8DA);c.m.color.copy(h);c.m.emissive.copy(h);c.m.emissiveIntensity=col?.4:.12;}}
         const last=[...(v.trace||[])].reverse().map(s=>/^Painted \((\d), (\d)\) (\w+)/.exec(s)).find(Boolean);to=last?[+last[1],+last[2]]:[v.bot.x,v.bot.y];tip.color.copy(lin(last?HEX[last[3]]:0xEFE8DA));at.set(last?`paint(${to[0]}, ${to[1]})`:'');};
       S.tick=dt=>{const k=reduce?60:12;brush.position.x=toward(brush.position.x,X(to[0]),dt,k);brush.position.y=toward(brush.position.y,Y(to[1]),dt,k);brush.position.z=.16;at.parent.position.set(brush.position.x+1,brush.position.y-.55,1.4);for(const c in px){const q=px[c];q.pop=toward(q.pop,0,dt,8);q.b.position.z=q.pop*.35;q.b.scale.setScalar(1+q.pop*.12);}};return S;},
+    /* a platform sign on two steel posts: 35 round LEDs that paint() switches on */
+    billboard(){const S=newScene([1.9,5.7,18.6],[0,3.42,.4]);S.view.wide=1.5;const R=S.root,P=.94,X=x=>(x-3)*P,Y=y=>6.02-y*P,steel=metal(),shell=M(0x1E2B45,{roughness:.45}),black=M(0x10131C,{roughness:.85}),HEX={orange:0xFF6A13,teal:0x19C2B8,navy:0x3F74FF},OFF=0x454B5A,leds={};
+      R.add(put(rbox(11.6,.3,4.4,M(0xD8CFBD,{roughness:.95}),.25),0,.15,.3),put(rbox(11.6,.06,.34,M(0xF7C619,{roughness:.8}),.03),0,.32,2.1)); // platform and its yellow line
+      [-2.5,2.5].forEach(x=>R.add(put(cyl(.15,.15,6.8,steel),x,3.7,-.62),put(cyl(.36,.42,.16,steel),x,.38,-.62),put(rbox(.7,.22,.3,steel,.05),x,2.6,-.5),put(rbox(.7,.22,.3,steel,.05),x,5.6,-.5)));
+      R.add(put(rbox(8.2,5.9,.6,shell,.2),0,4.28,-.2),put(box(7*P+.16,5*P+.16,.06,black),0,Y(2),.1),put(rbox(8.4,.16,1,shell,.06),0,7.28,.05)); // cabinet, dark face and rain hood
+      const head=flat(2.9,.5,'','#F6EDDD');head.rotation.x=0;head.set('LED SIGN');R.add(put(rbox(3.2,.62,.2,M(TEAL,{roughness:.5}),.08),0,7.9,0),put(head,0,7.9,.125),put(cyl(.04,.04,.4,steel),-1.2,7.5,0),put(cyl(.04,.04,.4,steel),1.2,7.5,0));
+      const cup=new T.TorusGeometry(.36,.055,8,26),dome=new T.SphereGeometry(.31,22,14);
+      for(let y=0;y<5;y++)for(let x=0;x<7;x++){const m=M(OFF,{roughness:.3,emissive:lin(OFF),emissiveIntensity:.05}),b=mesh(dome,m,false),h=glow(lin(0xFF6A13),1.5);b.scale.z=.55;h.position.z=.32;
+        const n=S.node('l'+x+y,X(x),Y(y),.14,{halo:0,add:[b,mesh(cup,black,false),h],tip:{t:`LED (${x}, ${y})`,d:''}});leds[x+','+y]={m,b,h,n,x,y,col:null,on:0,pop:0};}
+      const digit=(t,x,y,c='#F7C619')=>{const l=flat(.5,.42,'',c);l.rotation.x=0;l.set(t);l.position.set(x,y,.13);R.add(l);};for(let x=0;x<7;x++)digit(x,X(x),Y(0)+.72);for(let y=0;y<5;y++)digit(y,X(0)-.74,Y(y));digit('x',X(6)+.66,Y(0)+.72,'#7CF5E6');digit('y',X(0)-.74,Y(4)-.62,'#7CF5E6');
+      const at=tagOn(S,0,0,0,{size:.36});plates(S,.42,3.7,.45);
+      S.apply=v=>{const m=new Map(v.painted||[]);for(const k in leds){const c=leds[k],col=m.get(k)||null;c.n.tip.d=`${col?'1 = on':'0 = off'}. Column x = ${c.x}, row y = ${c.y}.`;if(col===c.col)continue;if(col){const h=lin(HEX[col]);c.m.color.copy(h);c.m.emissive.copy(h);c.h.material.color.copy(h);if(!c.col)c.pop=1;}else{c.m.color.copy(lin(OFF));c.m.emissive.copy(lin(OFF));}c.col=col;}
+        const last=[...(v.trace||[])].reverse().map(t=>/^Painted \((\d), (\d)\)/.exec(t)).find(Boolean);at.set(last&&!v.done?`paint(${last[1]}, ${last[2]})`:'');if(last)at.parent.position.set(X(+last[1])+.5,Y(+last[2])-.62,1);};
+      S.tick=dt=>{for(const k in leds){const c=leds[k];c.on=toward(c.on,c.col?1:0,dt,14);c.pop=toward(c.pop,0,dt,6);c.m.emissiveIntensity=.05+c.on*(.95+c.pop*1.4);c.h.material.opacity=c.on*(.5+c.pop*.45);c.b.scale.set(1+c.pop*.14,1+c.pop*.14,.55);}};return S;},
     /* a felt tray with one big dice, and the earlier rolls lined up behind it */
     dice(){const S=newScene([0,9.2,12.6],[0,.9,.7]);S.view.wide=1.5;const R=S.root;R.add(put(rbox(11.6,.5,6.2,M(0x8A4B22,{roughness:.6}),.4),0,.25,-.6),put(rbox(10.9,.1,5.5,M(0x1F6B52,{roughness:1}),.3),0,.53,-.6));
       const big=dice(2);R.add(put(big.g,0,.58,.3));const old=Array.from({length:8},(_,i)=>{const d=dice(.8);R.add(put(d.g,-4.2+i*1.2,.58,-2.5));d.g.visible=false;return d;}),now=tagOn(S,0,3.95,.3,{size:.6}),tr=tagOn(S,3.7,1.7,.6,{size:.46,bg:'#1F7A80',fg:'#fff'}),ol=tagOn(S,-4.2,1.95,-2.5,{size:.34});plates(S,.12,4.4,.2);let six=false;
@@ -2641,6 +2705,8 @@ $('#readout').addEventListener('click',e=>{
     try{history.replaceState(null,'',hash);}catch(err){}
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Level link copied!')).catch(()=>toast('Link ready in address bar'));
     else toast('Link ready in address bar');return;}
+  const cp=e.target.closest('[data-copy]');if(cp){const pre=cp.parentNode.querySelector('pre'),byHand=()=>{getSelection().selectAllChildren(pre);toast('Press Ctrl+C to copy the pattern');};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(pre.textContent).then(()=>toast('Pattern copied!')).catch(byHand);else byHand();return;}
   const b=e.target.closest('[data-pick]');if(!b)return;const k=b.dataset.pick;stop();L.pick(S,k,fx);refresh();const again=$(`#readout [data-pick="${k}"]`);if(again)again.focus();});
 
 /* ---------- the map (learning lesson) and the drawing grid (vision lesson) ---------- */
@@ -2963,6 +3029,17 @@ const SIMPLE_GUIDE={
     ],
     realWorld:'Video game loot drops, quiz shuffles, and lottery draws all rely on random numbers.',
     realLab:{label:'Make a dice game in Raspberry Pi Lab',href:'/kits/pi'}
+  },
+  billboard:{
+    summary:'Imagine a classroom of 35 children holding torches, in 5 rows of 7. You read out a list: 0 means keep your torch off, 1 means switch it on. From far away, everybody sees a letter! An LED sign works in just the same way.',
+    examples:[
+      ['0 and 1','0 = LED OFF, 1 = LED ON. That is all the sign needs to know about each lamp.'],
+      ['"01110"','One row of the letter: off, on, on, on, off. It makes the top of an A.'],
+      ['letter = [ ... ]','Five rows in one small list. Change the list and the same program draws any other letter.'],
+      ['The two loops','Like a teacher checking every seat: go along the first row, then the next row, until all are done.']
+    ],
+    realWorld:'Railway platform boards, metro signs, bus displays, cricket scoreboards, lift floor numbers and giant highway billboards all light up dots like this. Big ones simply have thousands of LEDs.',
+    realLab:{label:'Build a real LED matrix in Arduino Lab',href:'/kits/arduino'}
   }
 };
 /* ---------- Solutions: for teaching on a big screen ----------
@@ -3326,6 +3403,44 @@ const SOLUTIONS={
         {label:'Way 1 · Add else',level:'Beginner',code:'secret = randint(1, 5)\nguess = 3\nif guess == secret:\n    print("You won!")\nelse:\n    print("Try again!")',why:'Exactly one of the two messages appears every time.'},
         {label:'Way 2 · Give a clue',level:'Challenge',code:'secret = randint(1, 5)\nguess = 3\nif guess == secret:\n    print("You won!")\nelif guess < secret:\n    print("Too low!")\nelse:\n    print("Too high!")',why:'If it is not equal and not lower, it must be higher. Clues make it a real game.'},
         {label:'Way 3 · The computer guesses',level:'Challenge',code:'secret = randint(1, 5)\nfor guess in range(1, 6):\n    if guess == secret:\n        print("Found it:", guess)\n        break\n    else:\n        print("Not", guess)',why:'It tries 1, 2, 3, 4, 5 in order, and break stops it as soon as it finds the secret.'}
+      ]}
+  },
+  billboard:{
+    fix:{
+      idea:'Find the dark dot, read its x and y, and switch on that one LED.',
+      steps:['Run the program and look at the middle bar of the H.','The gap is in column 3, so x = 3.','The middle bar is row 2, so y = 2.','Add one line: paint(3, 2, "orange").'],
+      commonMistake:{label:'Mixing up x and y',code:'for y in range(5):\n    paint(1, y, "orange")\n    paint(5, y, "orange")\npaint(2, 2, "orange")\npaint(4, 2, "orange")\npaint(2, 3, "orange")',why:'x comes first, then y. paint(2, 3) lights an LED in the row below, so the gap in the H is still there.'},
+      ways:[
+        {label:'Way 1 · Fix one LED',level:'Beginner',code:'for y in range(5):\n    paint(1, y, "orange")\n    paint(5, y, "orange")\npaint(2, 2, "orange")\npaint(3, 2, "orange")\npaint(4, 2, "orange")',why:'One new line for the one dark LED, the way an engineer replaces a single dead lamp.'},
+        {label:'Way 2 · Loop the middle bar',level:'Shorter',code:'for y in range(5):\n    paint(1, y, "orange")\n    paint(5, y, "orange")\nfor x in range(2, 5):\n    paint(x, 2, "orange")',why:'A loop paints the bar from x = 2 to x = 4, so no LED can be forgotten.'},
+        {label:'Way 3 · One rule for the H',level:'Challenge',code:'for y in range(5):\n    for x in range(1, 6):\n        if x == 1 or x == 5 or y == 2:\n            paint(x, y, "orange")',why:'An LED belongs to the H if it is on the left side, on the right side, or in the middle row.'}
+      ]},
+    bitmap:{
+      idea:'Visit every dot in the list, and light the LED only if the dot is a 1.',
+      steps:['Each piece of text is one row of the A. y says which row.','Each character is one LED. x says which column.','Now x is stuck at 0, so only the first column is checked.','Use “for x in range(5):” to visit every column, and indent the if and the paint inside it.'],
+      commonMistake:{label:'Lighting the 0s',code:'letter = [\n    "01110",\n    "10001",\n    "11111",\n    "10001",\n    "10001",\n]\nfor y in range(5):\n    for x in range(5):\n        if letter[y][x] == "0":\n            paint(x + 1, y, "orange")',why:'It lights every LED that should be off, and leaves the A dark. You get a negative of the letter! Check for "1", not "0".'},
+      ways:[
+        {label:'Way 1 · A loop in a loop',level:'Beginner',code:'letter = [\n    "01110",\n    "10001",\n    "11111",\n    "10001",\n    "10001",\n]\nfor y in range(5):\n    for x in range(5):\n        if letter[y][x] == "1":\n            paint(x + 1, y, "orange")',why:'The outer loop picks a row and the inner loop checks its 5 dots. That makes 25 checks.'},
+        {label:'Way 2 · Take one row at a time',level:'Challenge',code:'letter = [\n    "01110",\n    "10001",\n    "11111",\n    "10001",\n    "10001",\n]\ny = 0\nfor row in letter:\n    for x in range(5):\n        if row[x] == "1":\n            paint(x + 1, y, "orange")\n    y = y + 1',why:'“for row in letter:” hands you each row in turn. You count y yourself.'},
+        {label:'Way 3 · Teach it show()',level:'Challenge',code:'letter = [\n    "01110",\n    "10001",\n    "11111",\n    "10001",\n    "10001",\n]\n\ndef show(rows, colour):\n    for y in range(5):\n        for x in range(5):\n            if rows[y][x] == "1":\n                paint(x + 1, y, colour)\n\nshow(letter, "orange")',why:'show() can draw any 5 × 5 letter in any colour. Real signs keep one list for every letter.'}
+      ]},
+    digit:{
+      idea:'A digit is only another pattern, so the same two loops can draw it.',
+      steps:['The top half of the 3 is already in the list.','Add the last two rows: "00001" and "11110".','The list now has 5 rows, so y needs range(5).','Change the colour to "teal", like a real lift display.'],
+      commonMistake:{label:'Forgetting the + 1',code:'digit = [\n    "11110",\n    "00001",\n    "01110",\n    "00001",\n    "11110",\n]\nfor y in range(5):\n    for x in range(5):\n        if digit[y][x] == "1":\n            paint(x, y, "teal")',why:'Without + 1 the digit is pushed against the left edge of the sign. It has the right shape in the wrong place.'},
+      ways:[
+        {label:'Way 1 · Finish the list',level:'Beginner',code:'digit = [\n    "11110",\n    "00001",\n    "01110",\n    "00001",\n    "11110",\n]\nfor y in range(5):\n    for x in range(5):\n        if digit[y][x] == "1":\n            paint(x + 1, y, "teal")',why:'The loops stay the same as for the letter A. Only the data changes.'},
+        {label:'Way 2 · Draw it line by line',level:'Beginner',code:'for x in range(1, 5):\n    paint(x, 0, "teal")\n    paint(x, 4, "teal")\nfor x in range(2, 5):\n    paint(x, 2, "teal")\npaint(5, 1, "teal")\npaint(5, 3, "teal")',why:'It works without a list, but this code can only ever draw a 3.'},
+        {label:'Way 3 · Teach it show()',level:'Challenge',code:'digit = [\n    "11110",\n    "00001",\n    "01110",\n    "00001",\n    "11110",\n]\n\ndef show(rows, colour):\n    for y in range(5):\n        for x in range(5):\n            if rows[y][x] == "1":\n                paint(x + 1, y, colour)\n\nshow(digit, "teal")',why:'With a function and ten lists, one for each digit, you could show any floor.'}
+      ]},
+    own:{
+      idea:'Your drawing and the list are the same thing: every lit LED is a 1.',
+      steps:['Draw a big, simple letter first. T, L and I are easy.','Watch the list: each LED you tap changes a 0 to a 1.','The sign is 7 wide, so each row has 7 characters and x uses range(7).','Press Run, and the loops light up your drawing row by row.'],
+      commonMistake:{label:'Going one column too far',code:'letter = [\n    "0111110",\n    "0001000",\n    "0001000",\n    "0001000",\n    "0001000",\n]\nfor y in range(5):\n    for x in range(8):\n        if letter[y][x] == "1":\n            paint(x, y, "orange")',why:'Each row has 7 characters, at places 0 to 6. range(8) also asks for place 7, which does not exist, so the program stops.'},
+      ways:[
+        {label:'Way 1 · The letter T',level:'Beginner',code:'letter = [\n    "0111110",\n    "0001000",\n    "0001000",\n    "0001000",\n    "0001000",\n]\nfor y in range(5):\n    for x in range(7):\n        if letter[y][x] == "1":\n            paint(x, y, "orange")',why:'A bar across the top and a line down the middle. Tap the sign to change it.'},
+        {label:'Way 2 · Say HI',level:'Challenge',code:'letter = [\n    "1010111",\n    "1010010",\n    "1110010",\n    "1010010",\n    "1010111",\n]\nfor y in range(5):\n    for x in range(7):\n        if letter[y][x] == "1":\n            paint(x, y, "orange")',why:'Two small letters, each 3 dots wide, with one dark column between them.'},
+        {label:'Way 3 · HI in two colours',level:'Challenge',code:'letter = [\n    "1010111",\n    "1010010",\n    "1110010",\n    "1010010",\n    "1010111",\n]\nfor y in range(5):\n    for x in range(7):\n        if letter[y][x] == "1":\n            if x < 3:\n                paint(x, y, "orange")\n            else:\n                paint(x, y, "teal")',why:'Columns 0 to 2 are the H and the rest is the I, so x decides the colour.'}
       ]}
   }
 };
